@@ -1633,8 +1633,9 @@ function cueFirstUnheard() {
       break;
     }
   }
-  // unheard content starts playing on arrival (stays cued if the browser blocks autoplay)
-  cueAt(idx, at, foundUnheard);
+  // unheard content starts playing on arrival (stays cued if the browser blocks autoplay);
+  // an embed waits for a tap, so a host page never starts talking on its own
+  cueAt(idx, at, foundUnheard && !EMBED);
 }
 
 function cueAt(idx, at, autoplay = false) {
@@ -1668,6 +1669,7 @@ function syncPlayButton() {
   const playing = state.playing && !activeEl().paused;
   $('#btn-play').classList.toggle('playing', playing);
   $('#pause-btn').classList.toggle('playing', playing);
+  paintEmbedPlay();
   // suspend the audio graph while nothing plays: Android Chrome otherwise
   // loops the last buffer of a paused element (the machine-gun stutter)
   if (audioCtx) {
@@ -4309,12 +4311,13 @@ function updateStage() {
   showViz(vizLive || (audioPlay && !screenPlay), vizLive ? 'mic' : 'play');
   // never a silently empty box: show the camera-off glyph when the stage
   // would be showing your camera but there's no stream
-  $('#cam-off').classList.toggle('hidden', !(mode !== 'play' && !camStream && !screenLive));
+  $('#cam-off').classList.toggle('hidden', EMBED || !(mode !== 'play' && !camStream && !screenLive));
+  paintEmbedPlay();
   activeEl().classList.toggle('hidden', mode !== 'play');
   standbyEl().classList.add('hidden');
   $('#transport').classList.toggle('hidden', mode !== 'play' && !state.messages.length);
   $('#pip-label').textContent =
-    mode === 'record' ? '● you' : mode === 'play' ? state.playLabel : 'you';
+    mode === 'record' ? '● you' : mode === 'play' ? state.playLabel : EMBED ? '' : 'you';
 }
 
 // ---------- toast + undo ----------
@@ -4480,7 +4483,8 @@ function updatePendingCards() {
 function renderMessage(msg, depth, unlocked = false) {
   const seenMs = state.seen[msg.id] || 0;
   const mine = isMine(msg.author);
-  const isNew = !mine && (msg.words.length ? msg.words.some(w => w.s * 1000 > seenMs) : seenMs === 0);
+  // embeds: every visitor is new, so a NEW badge on every card says nothing
+  const isNew = !EMBED && !mine && (msg.words.length ? msg.words.some(w => w.s * 1000 > seenMs) : seenMs === 0);
 
   const card = document.createElement('div');
   card.className = `msg${isNew ? ' is-new' : ''}${mine ? ' mine' : ''}`;
@@ -4927,6 +4931,20 @@ async function copyChatLink(btn, label) {
   setTimeout(() => (btn.textContent = label), 1500);
 }
 
+// embed code: only chats that anyone may watch can be embedded (/embed/:id
+// answers 404 for the rest), so the button shows only for those
+const embedCode = () =>
+  `<script src="${location.origin}/embed.js" data-chat="${state.chatId}" async></script>`;
+function paintShareEmbed(embeddable) {
+  $('#share-embed').classList.toggle('hidden', !embeddable);
+  $('#share-embed-note').classList.toggle('hidden', !embeddable);
+  $('#share-embed').onclick = async () => {
+    await navigator.clipboard.writeText(embedCode());
+    $('#share-embed').textContent = 'Copied!';
+    setTimeout(() => ($('#share-embed').textContent = 'Copy embed code'), 1500);
+  };
+}
+
 function openShare() {
   $('#share-gate').classList.remove('hidden');
   lastShareKey = ''; // always paint fresh on open
@@ -4998,6 +5016,7 @@ function renderShare() {
       $(id).classList.add('hidden');
     }
     $('#share-copy').onclick = () => copyChatLink($('#share-copy'), 'Copy chat link');
+    paintShareEmbed(true); // legacy chats are open to anyone, so they embed too
     const signedIn = !!state.auth?.user;
     $('#share-claim').classList.toggle('hidden', !signedIn);
     $('#share-claim-note').classList.toggle('hidden', signedIn);
@@ -5023,12 +5042,14 @@ function renderShare() {
     });
     if (res.ok) {
       state.chatMeta.visibility = visibility;
+      paintShareEmbed(visibility === 'public');
       showToast(visibility === 'public' ? 'Anyone with the link can watch now' : 'Back to invite-only');
     } else {
       vis.checked = !vis.checked;
     }
   };
   $('#share-copy').onclick = () => copyChatLink($('#share-copy'), 'Copy chat link');
+  paintShareEmbed(state.chatMeta?.visibility === 'public');
 
   // comments switch: viewers get their own private annotation layers
   $('#comments-row').classList.toggle('hidden', !editor);
@@ -5274,16 +5295,34 @@ async function initInvite(token) {
 }
 
 // ---------- embed mode ----------
+function paintEmbedPlay() {
+  const btn = EMBED && $('#embed-play');
+  if (!btn) return;
+  const playing = state.playing && !activeEl().paused;
+  btn.classList.toggle('hidden', playing || !!state.rec || !state.messages.length);
+}
+
 // Read-only frame: an "Open in Splitty" escape hatch, plus height reports so
 // the host page's loader (embed.js) can size the iframe to the content.
 function initEmbed() {
   const open = document.createElement('a');
   open.id = 'embed-open';
-  open.href = `https://splitty.chat/c/${encodeURIComponent(state.chatId)}`;
+  open.href = `${location.origin}/c/${encodeURIComponent(state.chatId)}`;
   open.target = '_blank';
   open.rel = 'noopener';
   open.textContent = 'Open in Splitty \u2197';
   document.body.appendChild(open);
+
+  // big play button over the paused picture: the transport row is small, and
+  // nothing plays until the visitor asks (see cueFirstUnheard)
+  const play = document.createElement('button');
+  play.id = 'embed-play';
+  play.className = 'hidden';
+  play.setAttribute('aria-label', 'Play the conversation');
+  play.innerHTML = '<svg viewBox="0 0 16 16"><path d="M4.5 2.2 13.5 8l-9 5.8z"/></svg>';
+  play.onclick = e => { e.stopPropagation(); togglePause(); };
+  $('#video-box').appendChild(play);
+  paintEmbedPlay();
 
   let lastH = 0;
   const postHeight = () => {

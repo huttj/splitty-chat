@@ -458,7 +458,9 @@ body.hide-gaps .gap.gap-br { display: block; opacity: 0.45; pointer-events: none
 }
 #vis-row input { margin-top: 3px; accent-color: var(--accent); }
 #vis-row small { font-size: 12px; }
-#share-copy { width: 100%; text-align: center; }
+#share-copy, #share-embed { width: 100%; text-align: center; }
+#share-embed { margin-top: 8px; }
+#share-embed-note { margin: 6px 0 0; }
 
 .share-row {
   display: flex; align-items: center; gap: 10px; padding: 7px 0;
@@ -813,3 +815,11 @@ body.embed #toast { bottom: 16px; }
   box-shadow: 0 4px 16px rgba(0,0,0,0.45); opacity: 0.85;
 }
 #embed-open:hover { opacity: 1; border-color: var(--accent); }
+#embed-play {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 5;
+  width: 72px; height: 72px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(124, 92, 255, 0.92); color: #fff; box-shadow: 0 6px 24px rgba(0,0,0,0.5);
+}
+#embed-play svg { width: 30px; height: 30px; fill: currentColor; margin-left: 4px; }
+#embed-play:hover { background: var(--accent); }

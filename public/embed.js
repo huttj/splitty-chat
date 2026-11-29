@@ -5,7 +5,7 @@
 (function () {
   var script = document.currentScript;
   if (!script) return;
-  var ORIGIN = 'https://splitty.chat';
+  var ORIGIN = new URL(script.src).origin; // the Splitty host that served this loader
   var id = script.getAttribute('data-chat') || script.getAttribute('data-id') || '';
   if (!/^[A-Za-z0-9_-]+$/.test(id)) return;
   var minHeight = parseInt(script.getAttribute('data-height'), 10) || 480;

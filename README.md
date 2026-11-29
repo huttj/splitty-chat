@@ -55,6 +55,21 @@ Manual deploy: `npm run deploy`. Schema changes: edit `schema.sql`
 - **"New" highlighting** is per-browser: localStorage tracks how far into each message
   you've listened; words beyond that glow until you play them.
 
+## Embedding a chat
+
+A public chat (or a legacy chat from before sharing controls) can be shown on another site,
+watch-only. Share → **Copy embed code** gives:
+
+```html
+<script src="https://splitty.chat/embed.js" data-chat="CHAT_ID" async></script>
+```
+
+`embed.js` replaces the tag with an iframe of `/embed/CHAT_ID` and sets the iframe height
+from `splitty:height` messages that the page sends. Optional `data-height` sets the minimum
+height (default 480). The embed has no recording, no sign-in and no push, and it does not
+play until the visitor taps Play. `/embed/:id` answers 404 for chats that are not public, and
+an open embed shows "This chat is no longer public" if the chat goes private.
+
 ## Not built yet (on purpose)
 
 - Dragging interjections to fine-tune anchor timing
